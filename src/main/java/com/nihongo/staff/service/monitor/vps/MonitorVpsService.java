@@ -4,6 +4,8 @@ import com.nihongo.staff.model.monitoring.MonitorVps;
 import com.nihongo.staff.model.monitoring.VpsStatus;
 import com.nihongo.staff.model.monitoring.ExporterType;
 import com.nihongo.staff.model.monitoring.dto.*;
+import com.nihongo.staff.model.monitoring.MonitorEventRule;
+import com.nihongo.staff.repository.MonitorEventStateRepository;
 import com.nihongo.staff.repository.MonitorVpsRepository;
 import com.nihongo.staff.service.monitor.collection.MetricCatalog;
 import com.nihongo.staff.service.monitor.collection.NodeMetricSource;
@@ -20,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,11 +35,24 @@ public class MonitorVpsService implements IMonitorVpsService {
     private final PerfCollectionStore store;
     private final PrometheusTargetService targets;
     private final PlatformTransactionManager transactionManager;
+    private final MonitorEventStateRepository eventStates;
 
     @Override
     @Transactional(readOnly = true)
     public List<MonitorVpsResponse> listVps() {
-        return servers.findAll(Sort.by("vpsId").descending()).stream().map(MonitorVpsResponse::from).toList();
+        Map<Long, MonitorEventRule.Severity> highest = new HashMap<>();
+        Map<Long, Integer> openCounts = new HashMap<>();
+        for (Object[] row : eventStates.findActiveSeverities()) {
+            if (!(row[0] instanceof Long vpsId) || !(row[1] instanceof MonitorEventRule.Severity severity)) continue;
+            highest.merge(vpsId, severity, (a, b) -> a.compareTo(b) >= 0 ? a : b);
+            openCounts.merge(vpsId, 1, Integer::sum);
+        }
+        return servers.findAll(Sort.by("vpsId").descending()).stream()
+                .map(vps -> MonitorVpsResponse.from(vps).toBuilder()
+                        .activeSeverity(highest.get(vps.getVpsId()))
+                        .activeEvents(openCounts.getOrDefault(vps.getVpsId(), 0))
+                        .build())
+                .toList();
     }
 
     @Override

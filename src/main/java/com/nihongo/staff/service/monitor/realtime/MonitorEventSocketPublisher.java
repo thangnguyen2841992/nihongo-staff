@@ -24,7 +24,7 @@ public class MonitorEventSocketPublisher {
     @TransactionalEventListener
     public void changed(MonitorEventsChanged event) {
         // Clients resync recent events from the database when they (re)subscribe, so unwatched ids can be dropped.
-        if (!subscriptions.hasSubscribers(destination(event.vpsId()))) return;
+        if (!watched(event.vpsId())) return;
         pending.merge(event.vpsId(), Set.copyOf(event.eventIds()), (current, added) -> {
             var union = new HashSet<>(current); union.addAll(added); return Set.copyOf(union);
         });
@@ -35,17 +35,26 @@ public class MonitorEventSocketPublisher {
         if (pending.isEmpty()) return;
         for (Long vpsId : List.copyOf(pending.keySet())) {
             Set<Long> ids = pending.remove(vpsId);
-            if (ids == null || ids.isEmpty() || !subscriptions.hasSubscribers(destination(vpsId))) continue;
+            if (ids == null || ids.isEmpty() || !watched(vpsId)) continue;
             try {
                 var committed = events.committed(vpsId, List.copyOf(ids));
                 if (!committed.isEmpty()) {
-                    messaging.convertAndSend(destination(vpsId), new Update(sequence.incrementAndGet(), vpsId, committed));
-                    trace.debug("event=published vpsId={} sequence={} count={}", vpsId, sequence.get(), committed.size());
+                    // Gửi riêng cho topic của target và cho topic chung (màn Topology), chỉ khi có người nghe.
+                    for (String destination : List.of(destination(vpsId), ALL)) {
+                        if (!subscriptions.hasSubscribers(destination)) continue;
+                        messaging.convertAndSend(destination, new Update(sequence.incrementAndGet(), vpsId, committed));
+                        trace.debug("event=published destination={} sequence={} count={}", destination, sequence.get(), committed.size());
+                    }
                 }
             } catch (Exception e) {
                 trace.warn("event=publish-failed vpsId={} failure={}", vpsId, e.getClass().getSimpleName());
             }
         }
     }
+    /** Topic chung nhận event của tất cả target. */
+    static final String ALL = "/topic/vps-events/all";
     static String destination(long vpsId) { return "/topic/vps-events/" + vpsId; }
+    private boolean watched(long vpsId) {
+        return subscriptions.hasSubscribers(destination(vpsId)) || subscriptions.hasSubscribers(ALL);
+    }
 }

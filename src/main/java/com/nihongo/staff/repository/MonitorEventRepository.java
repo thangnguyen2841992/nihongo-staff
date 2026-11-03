@@ -21,6 +21,13 @@ public interface MonitorEventRepository extends JpaRepository<MonitorEvent, Long
             """, nativeQuery = true)
     List<MonitorEvent> search(Long vpsId, Long metricId, LocalDateTime fromTime, LocalDateTime toTime,
                               String severity, LocalDateTime beforeTime, Long beforeId, Pageable page);
+    @Query(value = """
+            select e.* from monitor_event e where 1 = 1
+            and (:severity is null or e.severity = :severity or (:severity = 'MINOR' and e.severity = 'INFO'))
+            and (:beforeTime is null or e.collected_at < :beforeTime or (e.collected_at = :beforeTime and e.event_id < :beforeId))
+            order by e.collected_at desc, e.event_id desc
+            """, nativeQuery = true)
+    List<MonitorEvent> searchAll(String severity, LocalDateTime beforeTime, Long beforeId, Pageable page);
     // Alerts that are still open stay so their later recovery can reference them.
     @org.springframework.data.jpa.repository.Modifying
     @Query(value = """

@@ -25,7 +25,7 @@ public class MonitorEventService {
     public record Event(long eventId, long ruleId, String ruleName, String objectKey, String objectName,
                         MonitorEvent.Kind kind, MonitorEventRule.Severity severity, MonitorEventRule.Operator operator,
                         double threshold, double value, double timestamp, Long openedEventId,
-                        long metricId, String metricCode, String metricName, String unit) {}
+                        long metricId, String metricCode, String metricName, String unit, long vpsId) {}
     public record Page(List<Event> events, Long nextCursor) {}
     public record Sample(MonitorPerfValue perf, String objectName) {}
     private final MonitorVpsRepository servers;
@@ -99,6 +99,17 @@ public class MonitorEventService {
         var page = more ? rows.subList(0, 50) : rows;
         return new Page(describe(page), more ? page.get(49).getEventId() : null);
     }
+    /** Event mới nhất của tất cả target (màn Topology), phân trang theo con trỏ beforeId. */
+    public Page searchAll(MonitorEventRule.Severity severity, Long beforeId) {
+        if (beforeId != null && beforeId < 1) throw bad("Mốc event không hợp lệ.");
+        var cursor = beforeId == null ? null : history.findById(beforeId)
+                .orElseThrow(() -> bad("Mốc event không tồn tại."));
+        var rows = history.searchAll(severity == null ? null : severity.name(),
+                cursor == null ? null : cursor.getCollectedAt(), beforeId, PageRequest.of(0, 51));
+        boolean more = rows.size() > 50;
+        var page = more ? rows.subList(0, 50) : rows;
+        return new Page(describe(page), more ? page.get(49).getEventId() : null);
+    }
     public List<Event> committed(long vpsId, List<Long> ids) {
         return describe(history.findAllById(ids).stream().filter(e -> e.getVpsId() == vpsId)
                 .sorted(Comparator.comparing(MonitorEvent::getEventId).reversed()).toList());
@@ -120,7 +131,7 @@ public class MonitorEventService {
         return new Event(e.getEventId(), e.getRuleId(), e.getRuleName(), e.getObjectKey(), objectName, e.getKind(), e.getSeverity(), e.getOperator(), e.getThreshold(), e.getPerfValue(), e.getCollectedAt().toEpochSecond(ZoneOffset.UTC) + e.getCollectedAt().getNano() / 1_000_000_000D, e.getOpenedEventId(),
                 e.getMetricId(), metric == null ? "METRIC_" + e.getMetricId() : metric.getMetricCode(),
                 metric == null ? "Metric #" + e.getMetricId() : metric.getMetricName(),
-                metric == null || metric.getUnit() == null ? "" : metric.getUnit());
+                metric == null || metric.getUnit() == null ? "" : metric.getUnit(), e.getVpsId());
     }
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Rule save(long vpsId, String code, Long ruleId, Input input) {

@@ -4,13 +4,14 @@ import com.nihongo.staff.model.monitoring.VpsStatus;
 import com.nihongo.staff.model.monitoring.MonitorVps;
 import com.nihongo.staff.model.monitoring.ExporterType;
 import com.nihongo.staff.model.monitoring.MonitorKafkaTarget;
+import com.nihongo.staff.model.monitoring.MonitorEventRule;
 import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 public class MonitorVpsResponse {
 
     private Long vpsId;
@@ -38,6 +39,12 @@ public class MonitorVpsResponse {
     private String securityProtocol;
 
     private String saslMechanism;
+
+    /** Mức độ cao nhất trong các event đang mở của target; null khi không có event nào. */
+    private MonitorEventRule.Severity activeSeverity;
+
+    /** Số event đang mở của target. */
+    private Integer activeEvents;
 
     public static MonitorVpsResponse from(MonitorVps vps) {
         return MonitorVpsResponse.builder().vpsId(vps.getVpsId()).hostname(vps.getHostname())

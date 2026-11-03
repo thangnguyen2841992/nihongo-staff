@@ -40,7 +40,8 @@ class MonitorVpsTransactionTest {
                 .when(catalog).bindDefaults(any());
         doAnswer(invocation -> { assertTrue(TransactionSynchronizationManager.isActualTransactionActive()); return null; })
                 .when(store).discover(any(), any());
-        var service = new MonitorVpsService(servers, source, catalog, store, targets, manager);
+        var service = new MonitorVpsService(servers, source, catalog, store, targets, manager,
+                mock(com.nihongo.staff.repository.MonitorEventStateRepository.class));
         var request = new RegisterMonitorVpsRequest();
         request.setIpAddress("host");
         request.setHostname("server");

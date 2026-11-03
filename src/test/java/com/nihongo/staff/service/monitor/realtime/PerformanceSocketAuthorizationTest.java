@@ -38,6 +38,7 @@ class PerformanceSocketAuthorizationTest {
     @Test void eventTopicsRequireExactVpsAndStaffAccess() {
         var staff = auth("ROLE_STAFF", "access", Instant.now().plusSeconds(60));
         assertDoesNotThrow(() -> send(StompCommand.SUBSCRIBE, "/topic/vps-events/1", staff));
+        assertDoesNotThrow(() -> send(StompCommand.SUBSCRIBE, "/topic/vps-events/all", staff));
         assertDoesNotThrow(() -> send(StompCommand.SUBSCRIBE, "/topic/vps-events/2", auth("ROLE_ADMIN", "access", Instant.now().plusSeconds(60))));
         for (String topic : List.of("/topic/vps-events/*", "/topic/vps-events/0", "/topic/vps-events/1/CPU_USAGE", "/topic/vps-events/01"))
             assertThrows(AccessDeniedException.class, () -> send(StompCommand.SUBSCRIBE, topic, staff));

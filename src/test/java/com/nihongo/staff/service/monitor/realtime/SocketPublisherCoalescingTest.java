@@ -67,6 +67,19 @@ class SocketPublisherCoalescingTest {
         verify(messaging, times(1)).convertAndSend(eq("/topic/vps-events/7"), any(Object.class));
     }
 
+    @Test void allTargetsTopicReceivesEventsOfEveryVps() {
+        when(subscriptions.hasSubscribers("/topic/vps-events/all")).thenReturn(true);
+        var event = mock(MonitorEventService.Event.class);
+        when(events.committed(anyLong(), anyList())).thenReturn(List.of(event));
+        var publisher = new MonitorEventSocketPublisher(events, messaging, subscriptions);
+        publisher.changed(new MonitorEventsChanged(7, List.of(1L)));
+        publisher.changed(new MonitorEventsChanged(8, List.of(2L)));
+        publisher.flush();
+        verify(messaging, times(2)).convertAndSend(eq("/topic/vps-events/all"), any(Object.class));
+        verify(messaging, never()).convertAndSend(eq("/topic/vps-events/7"), any(Object.class));
+        verify(messaging, never()).convertAndSend(eq("/topic/vps-events/8"), any(Object.class));
+    }
+
     @Test void registryLookupMatchesExactDestination() {
         var registry = mock(SimpUserRegistry.class);
         var user = mock(SimpUser.class);
