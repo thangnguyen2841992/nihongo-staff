@@ -18,6 +18,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.nihongo.staff.service.StaffContentMapper.*;
+
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -156,7 +158,7 @@ public class StaffServiceImpl implements IStaffService {
                         book.getBookId()
                 )
                 .stream()
-                .map(this::mapImageToDTO)
+                .map(StaffContentMapper::mapImageToDTO)
                 .toList();
     }
 
@@ -412,7 +414,7 @@ public class StaffServiceImpl implements IStaffService {
         return grammarRepository
                 .findByLessons_LessonId(lessonId)
                 .stream()
-                .map(this::mapGrammarToResponse)
+                .map(StaffContentMapper::mapGrammarToResponse)
                 .toList();
     }
 
@@ -423,12 +425,12 @@ public class StaffServiceImpl implements IStaffService {
         List<GrammarResponse> grammars = grammarRepository
                 .findByLessons_LessonId(lessonId)
                 .stream()
-                .map(this::mapGrammarToResponse)
+                .map(StaffContentMapper::mapGrammarToResponse)
                 .toList();
         List<ExampleResponse> examples = exampleRepository
                 .findByLessonIdWithGrammar(lessonId)
                 .stream()
-                .map(this::mapExampleToDTO)
+                .map(StaffContentMapper::mapExampleToDTO)
                 .toList();
         return new LessonGrammarContentResponse(grammars, examples);
     }
@@ -513,7 +515,7 @@ public class StaffServiceImpl implements IStaffService {
         return exampleRepository
                 .findByGrammar_GrammarId(grammarId)
                 .stream()
-                .map(this::mapExampleToDTO)
+                .map(StaffContentMapper::mapExampleToDTO)
                 .toList();
     }
 
@@ -538,7 +540,7 @@ public class StaffServiceImpl implements IStaffService {
     @Cacheable(value = "examplesByLesson", key = "#lessonId")
     public List<ExampleResponse> findAllExamplesOfLesson(Long lessonId) {
         return exampleRepository.findByLessonIdWithGrammar(lessonId)
-                .stream().map(this::mapExampleToDTO).toList();
+                .stream().map(StaffContentMapper::mapExampleToDTO).toList();
     }
 
 
@@ -742,7 +744,7 @@ public class StaffServiceImpl implements IStaffService {
                                 book.getBookId()
                         )
                         .stream()
-                        .map(this::mapImageToDTO)
+                        .map(StaffContentMapper::mapImageToDTO)
                         .toList();
 
         return mapBook(
@@ -824,222 +826,6 @@ public class StaffServiceImpl implements IStaffService {
                 .build();
     }
 
-
-    private ExerciseKeywordDTO mapExerciseToDTO(
-            ExersiceKeyword entity
-    ) {
-
-        return ExerciseKeywordDTO.builder()
-                .audioUrl(entity.getAudioAssetId() == null ? null : "/api/staff/imported-audio/exercises/" + entity.getExerciseKeywordId())
-                .exerciseKeywordId(
-                        entity.getExerciseKeywordId()
-                )
-                .contentNihongo(
-                        ContentHtml.clean(entity.getContentNihongo())
-                )
-                .answerA(
-                        entity.getAnswerA()
-                )
-                .answerB(
-                        entity.getAnswerB()
-                )
-                .answerC(
-                        entity.getAnswerC()
-                )
-                .answerD(
-                        entity.getAnswerD()
-                )
-                .correctAnswer(
-                        entity.getCorrectAnswer()
-                )
-                .lessonId(
-                        entity.getLessons()
-                                .getLessonId()
-                )
-                .exerciseTypeId(
-                        entity.getExerciseType()
-                                .getExerciseTypeId()
-                )
-                .exerciseTypeName(
-                        entity.getExerciseType()
-                                .getName()
-                )
-                .build();
-    }
-
-
-    private List<BookResponse> mapBooks(
-            List<Books> books
-    ) {
-
-        Map<Long, List<ImageDTO>> imageMap =
-                getImageMap(books);
-
-        return books.stream()
-                .map(
-                        book ->
-                                mapBook(
-                                        book,
-                                        imageMap.getOrDefault(
-                                                book.getBookId(),
-                                                Collections.emptyList()
-                                        )
-                                )
-                )
-                .toList();
-    }
-
-
-    private BookResponse mapBook(
-            Books book,
-            List<ImageDTO> images
-    ) {
-
-        BookResponse response =
-                new BookResponse();
-
-        response.setBookId(
-                book.getBookId()
-        );
-
-        response.setBookName(
-                book.getBookName()
-        );
-        response.setPublicationStatus(book.getPublicationStatus() == null ? "PUBLISHED" : book.getPublicationStatus().name());
-
-        response.setLevelName(
-                book.getLevel().getLevelName()
-        );
-
-        response.setTypeName(
-                book.getTypes().getTypeName()
-        );
-
-        response.setImageUrls(
-                images
-        );
-
-        return response;
-    }
-
-
-    private LessonResponse mapLessonToResponse(
-            Lessons lesson
-    ) {
-
-        LessonResponse response =
-                new LessonResponse();
-
-        response.setLessonId(
-                lesson.getLessonId()
-        );
-
-        response.setName(
-                lesson.getName()
-        );
-
-        response.setDescription(
-                lesson.getDescription()
-        );
-
-        response.setBookId(
-                lesson.getBook().getBookId()
-        );
-
-        response.setReading(
-                ContentHtml.clean(lesson.getReading())
-        );
-        response.setAudioTrack(lesson.getAudioTrack());
-        response.setAudioUrl(lesson.getAudioAssetId() == null ? null : "/api/staff/imported-audio/lessons/" + lesson.getLessonId());
-
-        return response;
-    }
-
-    private String validAudioTrack(String track) {
-        if (track == null || track.isBlank()) return null;
-        if (!track.matches("(?:0[1-9]|[1-5][0-9]|6[0-4])"))
-            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Số CD phải nằm trong 01–64.");
-        return track;
-    }
-
-
-    private GrammarResponse mapGrammarToResponse(
-            Grammar grammar
-    ) {
-
-        GrammarResponse response =
-                new GrammarResponse();
-
-        response.setGrammarId(
-                grammar.getGrammarId()
-        );
-
-        response.setTitle(
-                grammar.getTitle()
-        );
-
-        response.setDescription(
-                grammar.getDescription()
-        );
-
-        response.setLessonId(
-                grammar.getLessons()
-                        .getLessonId()
-        );
-
-        response.setImageUrl(
-                grammar.getImageUrl()
-        );
-
-        return response;
-    }
-
-
-    private ImageDTO mapImageToDTO(
-            Images image
-    ) {
-
-        ImageDTO dto =
-                new ImageDTO();
-
-        dto.setImageId(
-                image.getImageId()
-        );
-
-        dto.setImgUrl(
-                image.getUrl()
-        );
-
-        return dto;
-    }
-
-
-    private ExampleResponse mapExampleToDTO(
-            Example example
-    ) {
-
-        ExampleResponse response =
-                new ExampleResponse();
-
-        response.setExampleId(
-                example.getExampleId()
-        );
-
-        response.setNihongo(
-                ContentHtml.clean(example.getNihongo())
-        );
-
-        response.setVietnamese(
-                ContentHtml.clean(example.getVietnamese())
-        );
-
-        response.setGrammarId(
-                example.getGrammar()
-                        .getGrammarId()
-        );
-
-        return response;
-    }
 
 
     /* =========================================================
@@ -1197,6 +983,27 @@ public class StaffServiceImpl implements IStaffService {
     /**
      * Tránh N+1 query images.
      */
+    private List<BookResponse> mapBooks(
+            List<Books> books
+    ) {
+
+        Map<Long, List<ImageDTO>> imageMap =
+                getImageMap(books);
+
+        return books.stream()
+                .map(
+                        book ->
+                                mapBook(
+                                        book,
+                                        imageMap.getOrDefault(
+                                                book.getBookId(),
+                                                Collections.emptyList()
+                                        )
+                                )
+                )
+                .toList();
+    }
+
     private Map<Long, List<ImageDTO>>
     getImageMap(
             List<Books> books
@@ -1220,7 +1027,7 @@ public class StaffServiceImpl implements IStaffService {
                                         image.getBooks()
                                                 .getBookId(),
                                 Collectors.mapping(
-                                        this::mapImageToDTO,
+                                        StaffContentMapper::mapImageToDTO,
                                         Collectors.toList()
                                 )
                         )
