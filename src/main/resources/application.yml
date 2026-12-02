@@ -5,6 +5,10 @@ server:
     enabled: true
     min-response-size: 1024
 spring:
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: ${LOADBALANCER_CACHE_TTL:3s}
   profiles:
     default: local
   servlet:
@@ -48,9 +52,12 @@ content-cache:
 
 eureka:
   instance:
+    lease-renewal-interval-in-seconds: ${EUREKA_LEASE_RENEWAL_SECONDS:5}
+    lease-expiration-duration-in-seconds: ${EUREKA_LEASE_EXPIRATION_SECONDS:15}
     prefer-ip-address: true
     ip-address: ${SERVICE_ADVERTISED_ADDRESS:127.0.0.1}
   client:
+    registry-fetch-interval-seconds: ${EUREKA_REGISTRY_FETCH_SECONDS:5}
     register-with-eureka: true
     fetch-registry: true
     service-url:
