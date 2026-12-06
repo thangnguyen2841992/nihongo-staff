@@ -16,7 +16,7 @@ class BookImportGeminiLiveTest {
   var mapper=new ObjectMapper();var storage=new BookImportStorage("target/generic-live-test","");String id=UUID.randomUUID().toString();
   Files.createDirectories(storage.image(id,1).getParent());
   try(var in=getClass().getResourceAsStream("/imports/try-n3/pages/15.png")) {assertNotNull(in);Files.copy(in,storage.image(id,1));}
-  var gemini=new BookImportGemini(mapper,storage,properties.getProperty("gemini.local-api-key",""),"gemini-3.1-flash-lite","https://generativelanguage.googleapis.com/v1beta");
+  var gemini=new BookImportGemini(mapper,storage,new com.nihongo.staff.service.imports.GeminiUsageRecorder(null),properties.getProperty("gemini.local-api-key",""),"gemini-3.1-flash-lite","https://generativelanguage.googleapis.com/v1beta");
   var content=new BookImportContent("TRY N3 - one page smoke test",1L,1L,"",List.of(),List.of());
   var batch=gemini.extract(id,1,1,content,List.of(new BookImportService.Page(1,"IMAGE","")));
   assertFalse(batch.lessons().isEmpty());assertTrue(batch.lessons().stream().anyMatch(l->l.reading().contains("富士山")));

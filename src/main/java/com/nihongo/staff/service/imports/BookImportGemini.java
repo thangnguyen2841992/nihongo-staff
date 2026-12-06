@@ -15,13 +15,14 @@ import java.util.*;
 public class BookImportGemini {
     private final ObjectMapper mapper;
     private final BookImportStorage storage;
+    private final GeminiUsageRecorder usage;
     private final String key,model,base;
     private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
-    public BookImportGemini(ObjectMapper mapper,BookImportStorage storage,
+    public BookImportGemini(ObjectMapper mapper,BookImportStorage storage,GeminiUsageRecorder usage,
         @Value("${book-import.ai.api-key:${gemini.local-api-key:${gemini.access-key:${GEMINI_API_KEY:}}}}") String key,
         @Value("${book-import.ai.model:${gemini.model:${GEMINI_MODEL:gemini-3.1-flash-lite}}}") String model,
         @Value("${book-import.ai.base-url:https://generativelanguage.googleapis.com/v1beta}") String base) {
-        this.mapper=mapper;this.storage=storage;this.key=key;this.model=model;this.base=base;
+        this.mapper=mapper;this.storage=storage;this.usage=usage;this.key=key;this.model=model;this.base=base;
     }
     public boolean configured() { return key!=null && !key.isBlank(); }
     public record Batch(List<Part> lessons,List<Answer> answers,List<String> warnings) {}
@@ -60,6 +61,7 @@ public class BookImportGemini {
                 .timeout(Duration.ofSeconds(180)).header("x-goog-api-key",key).header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload))).build();
             var response=client.send(request,HttpResponse.BodyHandlers.ofString());
+            usage.record(model,response.statusCode());
             if(response.statusCode()!=200) throw new Failure(switch(response.statusCode()) {
                 case 401,403 -> "Gemini từ chối quyền truy cập ("+response.statusCode()+"). Kiểm tra key/project Google; nội dung đã xử lý vẫn được giữ để tiếp tục.";
                 case 429 -> "Gemini đang giới hạn lượt hoặc quota (429). Hãy thử tiếp tục sau; các phần đã xong không bị làm lại.";
@@ -92,6 +94,7 @@ public class BookImportGemini {
             if(!model.matches("[a-zA-Z0-9._-]+")) throw new Failure("Tên model Gemini chưa hợp lệ.");
             var request=HttpRequest.newBuilder(URI.create(base.replaceAll("/$","")+"/models/"+model+":generateContent")).timeout(Duration.ofSeconds(180)).header("x-goog-api-key",key).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(payload))).build();
             var response=client.send(request,HttpResponse.BodyHandlers.ofString());
+            usage.record(model,response.statusCode());
             if(response.statusCode()!=200) throw new Failure(response.statusCode()==429?"Gemini đã chạm giới hạn lượt hoặc quota. Hãy thử lại sau.":"Chưa nhận được đề xuất Gemini (HTTP "+response.statusCode()+"). Kiểm tra cấu hình hoặc thử lại.");
             if(response.body().length()>200000) throw new Failure("Đề xuất AI quá dài.");
             var candidate=mapper.readTree(response.body()).path("candidates").path(0);
